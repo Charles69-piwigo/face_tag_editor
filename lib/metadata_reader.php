@@ -5,28 +5,37 @@ class FaceTagMetadataReader
 {
   public function readAll($image_path)
   {
-    // Use wrapper for fallback support
-    $imagick = ImagickWrapper::load($image_path);
+    // 2.6.1 (issue #7) : un JPEG est lu par segments, en PHP, comme à l'écriture ; ImageMagick
+    // n'est plus nécessaire pour lire ce que le plugin écrit. Autres formats : wrapper inchangé.
+    $jpeg_xmp = face_tag_write_jpeg_xmp($image_path);
+    $imagick = null;
 
-    if ($imagick->hasError()) {
-      return array('error' => $imagick->getError());
+    if ($jpeg_xmp === null) {
+      $imagick = ImagickWrapper::load($image_path);
+      if ($imagick->hasError()) {
+        return array('error' => $imagick->getError());
+      }
     }
 
     try {
-      
+
       $metadata = array(
         'exif' => array(),
         'iptc' => array(),
         'xmp' => array(),
         'xmp_raw' => ''
       );
-      
+
       // Lire XMP brut
-      try {
-        $xmp_profile = $imagick->getImageProfile('xmp');
-      } catch (Exception $e) {
-        $xmp_profile = false;
-        //*error_log('INFO: Aucun profil XMP dans image');
+      if ($imagick === null) {
+        $xmp_profile = $jpeg_xmp;
+      } else {
+        try {
+          $xmp_profile = $imagick->getImageProfile('xmp');
+        } catch (Exception $e) {
+          $xmp_profile = false;
+          //*error_log('INFO: Aucun profil XMP dans image');
+        }
       }
       
       if ($xmp_profile) {
@@ -49,9 +58,11 @@ class FaceTagMetadataReader
         $metadata['orientation'] = 1;
       }
       
-      $imagick->clear();
-      $imagick->destroy();
-      
+      if ($imagick !== null) {
+        $imagick->clear();
+        $imagick->destroy();
+      }
+
       return $metadata;
       
     } catch (Exception $e) {

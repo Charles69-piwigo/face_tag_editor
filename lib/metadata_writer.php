@@ -215,14 +215,19 @@ class FaceTagMetadataWriterSimple
     $doc->preserveWhiteSpace = true;
 
     $loaded = false;
-    if ($existing_xmp) {
+    if (is_string($existing_xmp) && trim($existing_xmp, " \t\r\n\0") !== '') {
       // DOMDocument accepte nativement les Processing Instructions xpacket (begin/end),
       // pas besoin de les retirer avant loadXML.
-      $loaded = @$doc->loadXML($existing_xmp);
+      $loaded = @$doc->loadXML(rtrim($existing_xmp, " \t\r\n\0"));
+      if (!$loaded) {
+        // 2.6.1 (issue #7) : un XMP présent mais illisible n'est plus remplacé par un squelette
+        // vide (cadres, mots-clés et autres champs perdus) : on refuse d'enregistrer.
+        throw new Exception('Existing XMP of the file cannot be read; nothing was written');
+      }
     }
 
     if (!$loaded) {
-      // Pas de XMP existant, ou invalide/illisible : on repart d'un squelette minimal
+      // Pas de XMP existant : on repart d'un squelette minimal
       $doc->loadXML($this->emptyXmpSkeleton());
     }
 

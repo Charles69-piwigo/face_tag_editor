@@ -11,6 +11,20 @@ Has Settings: webmaster
 //============= VERSIONS ============================================
 /*
 
+version 2.6a - 07/12/2026  (correction 2.6.1)
+    corrigé (issue #7) : avec ImageMagick 7 en ligne de commande (sans l'extension PHP imagick,
+    ex. image Docker piwigo/piwigo), « convert » affiche un avertissement de dépréciation sur
+    stderr ; « 2>&1 » le mêlait au XMP lu, qui devenait illisible : la modale n'affichait plus
+    aucun cadre, et un nouvel enregistrement effaçait cadres et tags de visage.
+    - le XMP d'un JPEG est lu par segments en PHP (face_tag_write_jpeg_xmp()), comme à l'écriture :
+      ImageMagick n'est plus utilisé pour lire un JPEG (getXMP, lecteur de métadonnées) ;
+    - lib/imagick_wrapper.php : « magick » s'il existe, sinon « convert »/« identify », préfixés par
+      $conf['ext_imagick_dir'] comme le cœur de Piwigo ; commande retenue seulement si « -version »
+      répond ImageMagick ; stderr envoyé vers /dev/null (NUL sous Windows) ; XMP lu débarrassé
+      de tout texte avant le paquet ;
+    - un XMP présent dans le fichier mais illisible bloque l'enregistrement (erreur) au lieu d'être
+      remplacé par un XMP vide.
+
 version 2.6 - 24/11/2026  (regroupe 2.5.1 à 2.5.7)
     corrigé (2.5.7) : sur une photo dont le XMP range chaque espace de noms dans son propre
     rdf:Description (écrit par ExifTool, donc par le digiKam actuel), l'enregistrement pouvait
@@ -807,8 +821,11 @@ function face_tag_write_get_xmp($params, &$service)
   //error_log('STEP3: Temp file size = ' . filesize($temp_file) . ' octets');
   //*error_log('Temp file size = ' . filesize($temp_file) . ' octets');
 
-  // Try to extract XMP using wrapper (with fallback to external ImageMagick)
-  if (function_exists('facetag_extract_xmp')) {
+  // 2.6.1 (issue #7) : JPEG lu par segments, sans ImageMagick ; autres formats : wrapper
+  $jpeg_xmp = face_tag_write_jpeg_xmp($temp_file);
+  if ($jpeg_xmp !== null) {
+    $xmp_data = $jpeg_xmp ? array('_raw_xmp' => $jpeg_xmp) : array();
+  } elseif (function_exists('facetag_extract_xmp')) {
     //error_log('STEP4: Using facetag_extract_xmp');
     $xmp_data = facetag_extract_xmp($temp_file);
   } else {
@@ -879,6 +896,27 @@ function face_tag_write_get_xmp($params, &$service)
       'orientation' => $orientation
     )
   );
+}
+
+// ==================== LECTURE DU XMP D'UN JPEG (2.6.1) ====================
+/**
+ * XMP principal d'un JPEG, lu par segments en PHP (lib/jpeg_segments.php), comme à l'écriture.
+ * Ne dépend pas d'ImageMagick : avec ImageMagick 7 en ligne de commande, l'avertissement de
+ * dépréciation de « convert » se mêlait au XMP lu, et les cadres disparaissaient (issue #7).
+ *
+ * @return string|false|null XMP, false si le JPEG n'en a pas, null si ce n'est pas un JPEG lisible
+ */
+function face_tag_write_jpeg_xmp($image_path)
+{
+  $data = @file_get_contents($image_path);
+  if ($data === false || substr($data, 0, 2) !== "\xFF\xD8") {
+    return null;
+  }
+  $meta = facetagwrite_jpeg_read_meta($data);
+  if ($meta === null) {
+    return null;
+  }
+  return ($meta['xmp'] !== false && trim($meta['xmp']) !== '') ? $meta['xmp'] : false;
 }
 
 // ==================== FONCTION D'EXTRACTION XMP ====================

@@ -50,29 +50,56 @@ class ImagickWrapper
   }
 
   //----------------------------------------------------------------------------
+  // 2.6.1 (issue #7) : commandes externes. ImageMagick 7 fournit « magick » et affiche un
+  // avertissement de dépréciation sur stderr quand on appelle « convert » ; cet avertissement,
+  // mêlé à la sortie par « 2>&1 », corrompait le XMP lu. On prend donc « magick » s'il existe,
+  // sinon « convert »/« identify » (ImageMagick 6), préfixés par $conf['ext_imagick_dir'] comme
+  // le cœur de Piwigo (pwg_image::get_ext_imagick_command()), et stderr ne va plus dans la sortie.
+  // Une commande n'est retenue que si « -version » répond « ImageMagick » (sous Windows,
+  // convert.exe est un outil disque du système).
+  private static $commands = null;
+  private $cmd_convert = 'convert';
+  private $cmd_identify = 'identify';
+
+  private static function externalCommands()
+  {
+    if (self::$commands !== null) {
+      return self::$commands;
+    }
+    global $conf;
+    $dir = isset($conf['ext_imagick_dir']) ? $conf['ext_imagick_dir'] : '';
+
+    self::$commands = false;
+    if (self::isImageMagick($dir . 'magick')) {
+      self::$commands = array('convert' => $dir . 'magick', 'identify' => $dir . 'magick identify');
+    } elseif (self::isImageMagick($dir . 'convert')) {
+      self::$commands = array('convert' => $dir . 'convert', 'identify' => $dir . 'identify');
+    }
+    return self::$commands;
+  }
+
+  private static function isImageMagick($cmd)
+  {
+    $output = array();
+    $return_var = 0;
+    @exec($cmd . ' -version 2>' . self::nullDevice(), $output, $return_var);
+    return $return_var === 0 && isset($output[0]) && stripos($output[0], 'ImageMagick') !== false;
+  }
+
+  private static function nullDevice()
+  {
+    return strtoupper(substr(PHP_OS, 0, 3)) === 'WIN' ? 'NUL' : '/dev/null';
+  }
+
   private function checkExternalImageMagick()
   {
-    $commands = array('convert', 'identify', 'magick');
-
-    foreach ($commands as $cmd) {
-      $output = array();
-      $return_var = 0;
-
-      if (strtoupper(substr(PHP_OS, 0, 3)) === 'WIN') {
-        $test_cmd = 'where ' . escapeshellarg($cmd);
-      } else {
-        $test_cmd = 'which ' . escapeshellarg($cmd);
-      }
-
-      @exec($test_cmd, $output, $return_var);
-
-      if ($return_var === 0 && !empty($output[0])) {
-        //*error_log('Found external ImageMagick command: ' . $cmd);
-        return true;
-      }
+    $commands = self::externalCommands();
+    if ($commands === false) {
+      return false;
     }
-
-    return false;
+    $this->cmd_convert = $commands['convert'];
+    $this->cmd_identify = $commands['identify'];
+    return true;
   }
 
   public function hasError()
@@ -143,20 +170,20 @@ class ImagickWrapper
       // +profile supprime, -profile ajoute
       if ($profile_name === '8BIM') {
         // Supprimer le profil Photoshop APP13
-        $cmd = 'convert ' . escapeshellarg($this->image_path) .
+        $cmd = $this->cmd_convert . ' ' . escapeshellarg($this->image_path) .
                ' +profile "8BIM" ' .
                escapeshellarg($temp_output) .
-               ' 2>&1';
+               ' 2>' . self::nullDevice();
       } elseif ($profile_name === 'iptc') {
-        $cmd = 'convert ' . escapeshellarg($this->image_path) .
+        $cmd = $this->cmd_convert . ' ' . escapeshellarg($this->image_path) .
                ' +profile "iptc" ' .
                escapeshellarg($temp_output) .
-               ' 2>&1';
+               ' 2>' . self::nullDevice();
       } elseif ($profile_name === 'xmp') {
-        $cmd = 'convert ' . escapeshellarg($this->image_path) .
+        $cmd = $this->cmd_convert . ' ' . escapeshellarg($this->image_path) .
                ' +profile "xmp" ' .
                escapeshellarg($temp_output) .
-               ' 2>&1';
+               ' 2>' . self::nullDevice();
       } else {
         //*error_log('Unsupported profile type for removal: ' . $profile_name);
         @unlink($temp_output);
@@ -237,10 +264,10 @@ class ImagickWrapper
       if ($profile_name === 'xmp') {
         // Syntaxe qui fonctionne sur Synology : convert IMAGE xmp:- 
         // On redirige la sortie vers un fichier
-        $cmd = 'convert ' . escapeshellarg($this->image_path) . ' xmp:- > ' . escapeshellarg($temp_profile) . ' 2>&1';
+        $cmd = $this->cmd_convert . ' ' . escapeshellarg($this->image_path) . ' xmp:- > ' . escapeshellarg($temp_profile) . ' 2>' . self::nullDevice();
       } elseif ($profile_name === 'iptc') {
         // Pour IPTC, essayer d'abord avec la syntaxe standard
-        $cmd = 'convert ' . escapeshellarg($this->image_path) . ' iptc:- > ' . escapeshellarg($temp_profile) . ' 2>&1';
+        $cmd = $this->cmd_convert . ' ' . escapeshellarg($this->image_path) . ' iptc:- > ' . escapeshellarg($temp_profile) . ' 2>' . self::nullDevice();
       } else {
         @unlink($temp_profile);
         return false;
@@ -256,6 +283,20 @@ class ImagickWrapper
         $data = file_get_contents($temp_profile);
         //*error_log('External ImageMagick: Successfully read ' . $profile_name . ' profile (' . strlen($data) . ' bytes)');
         @unlink($temp_profile);
+        if ($profile_name === 'xmp') {
+          // 2.6.1 : ne garder que le paquet XMP (un message parasite en tête le rendait illisible)
+          $start = strpos($data, '<?xpacket');
+          if ($start === false) {
+            $start = strpos($data, '<x:xmpmeta');
+          }
+          if ($start === false) {
+            $start = strpos($data, '<rdf:RDF');
+          }
+          if ($start === false) {
+            return false;
+          }
+          $data = substr($data, $start);
+        }
         return $data;
       }
 
@@ -328,23 +369,23 @@ class ImagickWrapper
       if ($profile_name === 'xmp') {
         // Syntaxe qui fonctionne : cat XMP_FILE | convert IMAGE -profile xmp:- OUTPUT
         $cmd = 'cat ' . escapeshellarg($temp_profile) . 
-               ' | convert ' . escapeshellarg($this->image_path) .
+               ' | ' . $this->cmd_convert . ' ' . escapeshellarg($this->image_path) .
                ' -profile xmp:- ' .
                escapeshellarg($temp_output) .
-               ' 2>&1';
+               ' 2>' . self::nullDevice();
       } elseif ($profile_name === 'iptc') {
         // Même syntaxe pour IPTC
         $cmd = 'cat ' . escapeshellarg($temp_profile) . 
-               ' | convert ' . escapeshellarg($this->image_path) .
+               ' | ' . $this->cmd_convert . ' ' . escapeshellarg($this->image_path) .
                ' -profile iptc:- ' .
                escapeshellarg($temp_output) .
-               ' 2>&1';
+               ' 2>' . self::nullDevice();
       } else {
         // Pour les autres profils (ICC, etc.), syntaxe classique
-        $cmd = 'convert ' . escapeshellarg($this->image_path) .
+        $cmd = $this->cmd_convert . ' ' . escapeshellarg($this->image_path) .
                ' -profile ' . escapeshellarg($temp_profile) .
                ' ' . escapeshellarg($temp_output) .
-               ' 2>&1';
+               ' 2>' . self::nullDevice();
       }
       
       //*error_log('External ImageMagick command: ' . ($profile_name === 'xmp' || $profile_name === 'iptc' ? 'cat PROFILE | convert IMAGE -profile ' . $profile_name . ':- OUTPUT' : 'convert IMAGE -profile PROFILE OUTPUT'));
@@ -496,7 +537,7 @@ class ImagickWrapper
   //---------------------------------------------------------------------------------------
   private function getImageDimensionExternal($dimension)
   {
-    $cmd = 'identify -format "%' . ($dimension === 'width' ? 'w' : 'h') . '" ' . escapeshellarg($this->image_path);
+    $cmd = $this->cmd_identify . ' -format "%' . ($dimension === 'width' ? 'w' : 'h') . '" ' . escapeshellarg($this->image_path) . ' 2>' . self::nullDevice();
 
     $output = array();
     $return_var = 0;
