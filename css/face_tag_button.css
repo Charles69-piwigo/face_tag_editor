@@ -31,10 +31,23 @@
   background: #333;
 }
 
-.pwg-button#facetag-open-editor .pwg-icon {
+.pwg-button#facetag-open-editor .facetag-icon {
   color: inherit;
 }
 
 .pwg-button#facetag-open-editor .pwg-button-text {
   color: inherit;
+}
+
+/* Macadamia (Piwigo 17) : ligne du menu de la roue dentée, comme les autres */
+.macadam-actions-zone .pwg-button#facetag-open-editor,
+.macadam-actions-zone .pwg-button#facetag-open-editor:hover {
+  background: none;
+  border: none;
+}
+
+.macadam-actions-zone #facetag-open-editor svg {
+  width: 20px;
+  height: 20px;
+  margin-right: 0;
 }

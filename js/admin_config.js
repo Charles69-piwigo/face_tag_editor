@@ -5,6 +5,9 @@ jQuery(document).ready(function($) {
         return (typeof adminConfigLang !== 'undefined' && adminConfigLang[key]) ? adminConfigLang[key] : key;
     }
     
+    // Jeton de session exigé par le serveur pour toute action
+    const pwgToken = $('#config_form input[name="pwg_token"]').val();
+    
     let currentFiles = [];
     let currentDateFilter = null;
     let currentDirectoryFilter = null;
@@ -62,7 +65,8 @@ jQuery(document).ready(function($) {
                .text(_('search_in_progress'));
         
         const data = {
-            action: 'find_originals'
+            action: 'find_originals',
+            pwg_token: pwgToken
         };
         
         if (dateFilter) {
@@ -120,7 +124,7 @@ jQuery(document).ready(function($) {
             summaryHtml += ' (' + filters.join(', ') + ')';
         }
         
-        $summary.html(summaryHtml);
+        $summary.text(summaryHtml);
         
         // Afficher la liste
         $list.empty();
@@ -168,6 +172,7 @@ jQuery(document).ready(function($) {
             type: 'POST',
             data: {
                 action: 'delete_originals',
+                pwg_token: pwgToken,
                 files: JSON.stringify(currentFiles)
             },
             dataType: 'json',

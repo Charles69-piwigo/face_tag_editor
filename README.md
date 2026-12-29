@@ -44,7 +44,7 @@ Le champ non standard `digiKam:CatalogSets`, écrit par les versions antérieure
 - Piwigo avec PHP et l'extension **`imagick`**, ou à défaut les commandes ImageMagick (`convert`, `identify`).
 - PHP doit pouvoir **écrire** dans les fichiers photo et dans leur répertoire. Sur un NAS Synology, donner lecture et écriture au groupe `http` sur `./_data`, `./upload` et `./galleries`.
 - Photos dans `./upload` ou `./galleries` (liens symboliques acceptés).
-- Le navigateur charge Fabric.js depuis cdnjs.cloudflare.com (accès Internet nécessaire).
+- Compatible avec le thème Macadamia de Piwigo 17 (bouton dans le menu de la roue dentée). Fabric.js et Trumbowyg (licence MIT) sont inclus dans le plugin.
 - Pour **afficher** les visages aux visiteurs, installer aussi le plugin [face_tag](https://fr.piwigo.org/ext/index.php?eid=1051).
 
 ### Installation
@@ -91,6 +91,26 @@ Français, anglais, italien.
 - `geo_tag_editor` : peut être actif en même temps (éditeur Trumbowyg partagé sans conflit).
 - `private_derivative_protection` : compatible (l'image est servie par son script de contrôle des droits).
 
+### Version 3.0 (29/12/2026)
+
+- Compatible avec Piwigo 16.5 et 17
+- Thème Macadamia de Piwigo 17 pris en charge, nouvelle icône
+- Fabric.js inclus dans le plugin (plus de chargement depuis un CDN)
+- Sécurité : onglets d'administration protégés par jeton, suppression des `.original` limitée aux photos de la galerie
+- Licence GPL version 2 ou ultérieure
+
+### Licence
+
+Copyright (C) 2025-2026 Charles69. GNU General Public License, version 2 ou, à votre choix, toute version ultérieure : voir `LICENSE`.
+
+Composants inclus, sous leur propre licence :
+
+- [Fabric.js](http://fabricjs.com), MIT
+- [Trumbowyg](https://alex-d.github.io/Trumbowyg/) (éditeur de texte enrichi), MIT
+- Polices [Roboto](https://github.com/googlefonts/roboto-classic) et [Raleway](https://github.com/impallari/Raleway), SIL Open Font License 1.1
+
+Correctifs : Giovanni Fasano (Gvf63).
+
 ---
 
 ## English
@@ -133,7 +153,7 @@ The non-standard `digiKam:CatalogSets` field, written by versions before 2.6, is
 - Piwigo with PHP and the **`imagick`** extension, or else the ImageMagick commands (`convert`, `identify`).
 - PHP must be able to **write** to the photo files and their directory. On a Synology NAS, give the `http` group read and write access to `./_data`, `./upload` and `./galleries`.
 - Photos in `./upload` or `./galleries` (symbolic links supported).
-- The browser loads Fabric.js from cdnjs.cloudflare.com (Internet access required).
+- Works with the Macadamia theme of Piwigo 17 (button in the gear menu). Fabric.js and Trumbowyg (MIT license) are bundled with the plugin.
 - To **show** faces to visitors, also install the [face_tag](https://fr.piwigo.org/ext/index.php?eid=1051) plugin.
 
 ### Installation
@@ -179,3 +199,23 @@ French, English, Italian.
 - `tag_manager`: if installed, face_tag_editor reads its tag index (person roots, ordinary tags filed in the tree) to refuse a face name that is an ordinary tag and to recognise people. It never changes its tables.
 - `geo_tag_editor`: can be active at the same time (shared Trumbowyg editor, no conflict).
 - `private_derivative_protection`: compatible (the image is served through its rights-checking script).
+
+### Version 3.0 (2026-12-29)
+
+- Compatible with Piwigo 16.5 and 17
+- Macadamia theme of Piwigo 17 supported, new icon
+- Fabric.js bundled with the plugin (no longer loaded from a CDN)
+- Security: administration tabs protected by a token, `.original` deletion limited to the gallery's photos
+- License: GPL version 2 or later
+
+### License
+
+Copyright (C) 2025-2026 Charles69. GNU General Public License, version 2 or, at your option, any later version: see `LICENSE`.
+
+Bundled components, under their own licenses:
+
+- [Fabric.js](http://fabricjs.com), MIT
+- [Trumbowyg](https://alex-d.github.io/Trumbowyg/) (rich-text editor), MIT
+- [Roboto](https://github.com/googlefonts/roboto-classic) and [Raleway](https://github.com/impallari/Raleway) fonts, SIL Open Font License 1.1
+
+Fixes: Giovanni Fasano (Gvf63).

@@ -10,7 +10,8 @@ include_once(FACETAGWRITE_PATH . 'lib/original_files.php');
 $template->func_combine_script(array(
     'id' => 'admin_config',
     'path' => FACETAGWRITE_PATH . 'js/admin_config.js',
-    'require' => 'jquery' 
+    'require' => 'jquery',
+    'version' => @filemtime(FACETAGWRITE_PATH . 'js/admin_config.js')
 ));
 
 // Passer les traductions au JavaScript
@@ -48,6 +49,7 @@ $save_original = isset($config['save_original']) ? $config['save_original'] : tr
 
 // Traitement des actions AJAX
 if (isset($_POST['action'])) {
+    check_pwg_token(); // jeton anti-CSRF (js/admin_config.js et formulaire)
     switch ($_POST['action']) {
         case 'save_config':
             $config['save_original'] = isset($_POST['save_original']);
@@ -90,6 +92,7 @@ facetageditor_admin_tabsheet('manage_originals');
 
 // Assigner les variables au template
 $template->assign(array(
+    'PWG_TOKEN' => get_pwg_token(),
     'SAVE_ORIGINAL' => $save_original,
     'FACETAGWRITE_ADMIN_URL' => FACETAGWRITE_ADMIN . '&tab=manage_originals',
 ));

@@ -86,7 +86,8 @@ function find_original_files($date_filter = null, $directory_filter = null) {
 }
 
 /**
- * Supprime les fichiers .original spécifiés
+ * Supprime les fichiers .original spécifiés, à condition que ce soient des sauvegardes de photos
+ * de la galerie (celles que donne find_original_files()) : tout autre chemin est refusé.
  * @param array $files Liste des chemins complets
  * @return array Résultat de la suppression
  */
@@ -119,11 +120,21 @@ function delete_original_files($files) {
     error_log('=== DELETE ORIGINAL FILES ===');
     error_log('Nombre de fichiers à supprimer: ' . count($files));
     
+    $allowed = array();
+    if (count($files) > 0) {
+        $known = find_original_files();
+        $allowed = array_flip(array_column($known['files'], 'full_path'));
+    }
+
     foreach ($files as $file) {
+        if (!is_string($file)) {
+            $failed++;
+            continue;
+        }
         error_log('Tentative suppression: ' . $file);
         
-        // Sécurité : vérifier que c'est bien un fichier .original
-        if (!preg_match('/\.original$/i', $file)) {
+        // Sécurité : seulement la sauvegarde .original d'une photo de la galerie
+        if (!preg_match('/\.original$/iD', $file) || !isset($allowed[$file])) {
             $failed++;
             $errors[] = "Fichier invalide: " . basename($file);
             error_log('  -> INVALIDE (pas .original)');

@@ -10,7 +10,8 @@ include_once(FACETAGWRITE_PATH . 'lib/rights_manager.php');
 $template->func_combine_script(array(
     'id' => 'admin_rights',
     'path' => FACETAGWRITE_PATH . 'js/admin_rights.js',
-    'require' => 'jquery'
+    'require' => 'jquery',
+    'version' => @filemtime(FACETAGWRITE_PATH . 'js/admin_rights.js')
 ));
 
 
@@ -41,10 +42,14 @@ $config = get_facetag_rights_config();
 
 // Traitement des actions AJAX
 if (isset($_POST['action'])) {
+    check_pwg_token(); // jeton anti-CSRF (js/admin_rights.js)
     switch ($_POST['action']) {
 case 'save_rights_config':
     $mode = isset($_POST['mode']) ? $_POST['mode'] : 'all';
     $users_config = isset($_POST['users']) ? json_decode(stripslashes($_POST['users']), true) : array();
+    if (!is_array($users_config)) {
+        $users_config = array();
+    }
     
     // Valider les données
     if (!in_array($mode, array('all', 'selective'))) {
@@ -119,6 +124,7 @@ $facetag_users = get_facetag_group_users();
 
 // Assigner les variables au template
 $template->assign(array(
+    'PWG_TOKEN' => get_pwg_token(),
     'RIGHTS_MODE' => $config['mode'],
     'FACETAG_USERS' => $facetag_users,
     'USERS_CONFIG' => json_encode($config['users']),

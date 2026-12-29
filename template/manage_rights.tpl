@@ -11,6 +11,7 @@
         
         <form method="post" action="{$FACETAGWRITE_ADMIN_URL}" id="rights_mode_form">
             <input type="hidden" name="action" value="save_rights_config">
+            <input type="hidden" name="pwg_token" value="{$PWG_TOKEN}">
             
             <label style="display:block; margin-bottom:10px;">
                 <input type="radio" name="mode" value="all" {if $RIGHTS_MODE == 'all'}checked{/if}>

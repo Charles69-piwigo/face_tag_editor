@@ -184,7 +184,7 @@ async function loadFacetagTranslations() {
 
 
     // ==================== CHARGER FABRIC.JS À LA DEMANDE ====================
-    function loadFabricJS(callback) {
+    function loadFabricJS(callback, onError) {
       if (typeof fabric !== 'undefined') {
         //console.log('Fabric.js déjà chargé');
         callback();
@@ -194,7 +194,7 @@ async function loadFacetagTranslations() {
       //console.log('Chargement de Fabric.js...');
       
       var script = document.createElement('script');
-      script.src = 'https://cdnjs.cloudflare.com/ajax/libs/fabric.js/5.3.0/fabric.min.js';
+      script.src = window.FaceTagFabricUrl; // js/vendor/fabric
       script.onload = function() {
         //console.log('Fabric.js chargé avec succès');
         fabricLoaded = true;
@@ -202,6 +202,7 @@ async function loadFacetagTranslations() {
       };
       script.onerror = function() {
         console.error('Erreur de chargement de Fabric.js');
+        onError();
       };
       
       document.head.appendChild(script);
@@ -213,9 +214,19 @@ $(document).on('click', '#facetag-open-editor', async function(e) {
   
   //*console.log('=== CLIC SUR TAGUER ===');
   
-  // Désactiver le bouton pendant le chargement
+  // Désactiver le bouton pendant le chargement (html : garde l'icône)
   var $btn = $(this);
-  var originalText = $btn.text();
+
+  // Macadamia (Piwigo 17) : son plein écran change de photo sans recharger la page, les données du
+  // bouton sont alors celles de la photo précédente. On va sur la page de la photo affichée.
+  var activeThumb = document.querySelector('.macadam-picture-container .strip-thumb-item.active');
+  if (activeThumb && activeThumb.dataset.imageId !== String($btn.data('image-id'))) {
+    sessionStorage.setItem('facetag_open_editor', activeThumb.dataset.imageId);
+    window.location.href = activeThumb.href;
+    return;
+  }
+
+  var originalHtml = $btn.html();
   $btn.prop('disabled', true).text('Chargement...');
   
   imageId = $btn.data('image-id');
@@ -240,16 +251,26 @@ $(document).on('click', '#facetag-open-editor', async function(e) {
     // Puis charger Fabric.js et ouvrir la modal
     loadFabricJS(function() {
       //console.log('Fabric.js prêt, ouverture de la modale');
-      $btn.prop('disabled', false).text(originalText);
+      $btn.prop('disabled', false).html(originalHtml);
       openModal();
+    }, function() {
+      $btn.prop('disabled', false).html(originalHtml);
+      alert('Erreur lors du chargement de l\'éditeur');
     });
   } catch (error) {
     console.error('Erreur lors du chargement:', error);
-    $btn.prop('disabled', false).text(originalText);
+    $btn.prop('disabled', false).html(originalHtml);
     alert('Erreur lors du chargement de l\'éditeur');
   }
 });
     
+    // Suite du changement de page ci-dessus : ouvrir l'éditeur sur la bonne photo
+    var pendingEditor = sessionStorage.getItem('facetag_open_editor');
+    if (pendingEditor) {
+      sessionStorage.removeItem('facetag_open_editor');
+      $('#facetag-open-editor').filter(function() { return String($(this).data('image-id')) === pendingEditor; }).trigger('click');
+    }
+
     // ==================== CRÉER LA MODALE ============================================================
     function openModal() {
       // Supprimer les modales existantes

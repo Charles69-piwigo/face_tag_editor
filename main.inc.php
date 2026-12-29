@@ -8,8 +8,34 @@ Author: Charles69
 Has Settings: webmaster
 */
 
+/*
+ * Copyright (C) 2025-2026 Charles69
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ *
+ * Logiciel libre : vous pouvez le redistribuer et le modifier selon les termes de la GNU General
+ * Public License publiée par la Free Software Foundation, en version 2 ou, à votre choix, toute
+ * version ultérieure. Il est distribué SANS AUCUNE GARANTIE. Texte complet : fichier LICENSE.
+ */
+
 //============= VERSIONS ============================================
 /*
+
+version 3.0 - 29/12/2026 (regroupe 2.6a.1 et 2.6a.2)
+    compatible Piwigo 16.5 et 17
+    licence du plugin : GPL version 2 ou ultérieure (fichier LICENSE)
+    sécurité : jeton pwg_token exigé dans les onglets Gestion des originaux et Gestion des droits
+    sécurité : la suppression des .original n'accepte que les sauvegardes des photos de la galerie
+    noms d'album et d'utilisateur échappés dans la gestion des droits
+    la désinstallation supprime aussi la configuration des droits ; garde dans les fichiers de langue
+    Piwigo 17 / thème Macadamia : le bouton Taguer ne réagissait pas, le pied de page de ce thème
+    n'affiche pas « footer_elements ». Les scripts passent par le chargeur du cœur
+    (func_combine_script), affiché par tous les thèmes en 16 comme en 17 ; bouton ajouté avec
+    add_picture_button (une ligne lisible dans le menu de la roue dentée)
+    Macadamia : après un changement de photo en plein écran, Taguer ouvre la photo affichée
+    Fabric.js embarqué dans js/vendor/fabric (règle PEM : plus de CDN), plus besoin d'Internet
+    nouvelle icône (personne + crayon) ; la classe « pwg-icon » faisait dessiner une image du thème
+    derrière l'icône
+    corrigé : l'icône du bouton disparaissait après la première ouverture de l'éditeur
 
 version 2.6a - 07/12/2026  (correction 2.6.1)
     corrigé (issue #7) : avec ImageMagick 7 en ligne de commande (sans l'extension PHP imagick,
@@ -391,8 +417,8 @@ function face_tag_write_load_css()
   global $template;
   
   $template->append('head_elements', '
-  <link rel="stylesheet" href="' . FACETAGWRITE_PATH . 'css/face_tag_button.css">
-  <link rel="stylesheet" href="' . FACETAGWRITE_PATH . 'css/face_tag_modal.css">
+  <link rel="stylesheet" href="' . FACETAGWRITE_PATH . 'css/face_tag_button.css?v=' . @filemtime(FACETAGWRITE_PATH . 'css/face_tag_button.css') . '">
+  <link rel="stylesheet" href="' . FACETAGWRITE_PATH . 'css/face_tag_modal.css?v=' . @filemtime(FACETAGWRITE_PATH . 'css/face_tag_modal.css') . '">
   <link rel="stylesheet" href="' . FACETAGWRITE_PATH . 'css/vendor/trumbowyg/trumbowyg.min.css">
   <link rel="stylesheet" href="' . FACETAGWRITE_PATH . 'css/vendor/trumbowyg/trumbowyg.colors.min.css">
   <link rel="stylesheet" href="' . FACETAGWRITE_PATH . 'css/vendor/fonts/roboto.css">
@@ -401,7 +427,7 @@ function face_tag_write_load_css()
 }
 
 // ==================== CHARGER SCRIPT ====================
-add_event_handler('loc_end_page_tail', 'face_tag_write_load_scripts');
+add_event_handler('loc_begin_page_tail', 'face_tag_write_load_scripts');
 function face_tag_write_load_scripts()
 {
   global $template, $page, $user;
@@ -420,7 +446,6 @@ function face_tag_write_load_scripts()
   // Choisir la langue Trumbowyg (fr/de/ru/it disponibles localement, en par défaut sinon)
   $piwigo_lang = isset($user['language']) ? $user['language'] : 'en_UK';
   $trumbowyg_lang = 'en';
-  $trumbowyg_lang_script = '';
   if (strpos($piwigo_lang, 'fr') === 0) {
     $trumbowyg_lang = 'fr';
   } elseif (strpos($piwigo_lang, 'de') === 0) {
@@ -430,35 +455,39 @@ function face_tag_write_load_scripts()
   } elseif (strpos($piwigo_lang, 'it') === 0) {
     $trumbowyg_lang = 'it';
   }
+  // Chargeur de scripts du cœur, et pas « footer_elements » : le thème Macadamia (Piwigo 17) ne l'affiche pas.
+  // Trumbowyg : identifiants communs avec geo_tag_editor, chargé une seule fois si les deux plugins les
+  // utilisent. Son script principal efface les traductions déjà chargées (issue #2) : la langue vient après.
+  $dir = 'plugins/' . FACETAGWRITE_ID . '/';
+  $scripts = array(
+    'trumbowyg'            => array('jquery', 'js/vendor/trumbowyg/trumbowyg.min.js'),
+    'trumbowyg.fontsize'   => array('trumbowyg', 'js/vendor/trumbowyg/plugins/trumbowyg.fontsize.min.js'),
+    'trumbowyg.fontfamily' => array('trumbowyg', 'js/vendor/trumbowyg/plugins/trumbowyg.fontfamily.min.js'),
+    'trumbowyg.colors'     => array('trumbowyg', 'js/vendor/trumbowyg/plugins/trumbowyg.colors.min.js'),
+  );
   if ($trumbowyg_lang !== 'en') {
-    $trumbowyg_lang_script = '<script src="' . FACETAGWRITE_PATH . 'js/vendor/trumbowyg/langs/' . $trumbowyg_lang . '.min.js"></script>';
+    $scripts['trumbowyg.lang'] = array('trumbowyg', 'js/vendor/trumbowyg/langs/' . $trumbowyg_lang . '.min.js');
   }
-  
-  // Éviter le double chargement de la librairie Trumbowyg quand geo_tag_editor est aussi actif :
-  // le script core fait une affectation directe (jQuery.trumbowyg = {...}) et non un $.extend,
-  // donc une seconde exécution efface les traductions déjà chargées par l'autre plugin (issue #2).
-  $trumbowyg_shared_scripts = '';
-  if (!defined('TRUMBOWYG_CORE_LOADED')) {
-    define('TRUMBOWYG_CORE_LOADED', true);
-    $trumbowyg_shared_scripts = '
-  <script src="' . FACETAGWRITE_PATH . 'js/vendor/trumbowyg/trumbowyg.min.js"></script>
-  <script src="' . FACETAGWRITE_PATH . 'js/vendor/trumbowyg/plugins/trumbowyg.fontsize.min.js"></script>
-  <script src="' . FACETAGWRITE_PATH . 'js/vendor/trumbowyg/plugins/trumbowyg.fontfamily.min.js"></script>
-  <script src="' . FACETAGWRITE_PATH . 'js/vendor/trumbowyg/plugins/trumbowyg.colors.min.js"></script>';
+  $scripts['facetag.editor'] = array(implode(',', array_keys($scripts)), 'template/draw_faces.js');
+
+  foreach ($scripts as $id => $script) {
+    $template->func_combine_script(array(
+      'id'      => $id,
+      'load'    => 'footer',
+      'require' => $script[0],
+      'path'    => $dir . $script[1],
+      'version' => @filemtime(FACETAGWRITE_PATH . $script[1]),
+    ));
   }
-  
-  $template->append('footer_elements', '
-  <script>
+
+  $template->block_footer_script(array(), '
   // Configuration globale pour face_tag_editor
   window.faceTagConfig = {
       saveOriginal: ' . ($save_original ? 'true' : 'false') . '
   };
+  window.FaceTagFabricUrl = "' . get_root_url() . $dir . 'js/vendor/fabric/fabric.min.js";
   window.FaceTagTrumbowygSvgPath = "' . FACETAGWRITE_PATH . 'css/vendor/trumbowyg/icons.svg";
   window.FaceTagTrumbowygLang = "' . $trumbowyg_lang . '";
-  </script>
-  ' . $trumbowyg_shared_scripts . '
-  ' . $trumbowyg_lang_script . '
-  <script src="' . FACETAGWRITE_PATH . 'template/draw_faces.js"></script>
   ');
 }
 
@@ -628,7 +657,7 @@ function face_tag_write_add_button()
        class="pwg-state-default pwg-button" 
        title="' . $tag_title . '" 
        rel="nofollow">
-      <span class="pwg-icon">' . FACETAGWRITE_ICON . '</span>
+      <span class="facetag-icon">' . FACETAGWRITE_ICON . '</span>
       <span class="pwg-button-text">' . $tag_text . '</span>
     </a>';
 
@@ -651,7 +680,7 @@ function face_tag_write_add_button()
       </a>';
   }
   
-  $template->concat('PLUGIN_PICTURE_ACTIONS', $button_html);
+  $template->add_picture_button($button_html);
 }
 // ==================== WEB SERVICE ====================
 add_event_handler('ws_add_methods', 'face_tag_write_ws_methods');

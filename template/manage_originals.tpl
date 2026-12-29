@@ -6,6 +6,7 @@
         <legend>{'Configuration'|@translate}</legend>
         <form method="post" action="{$FACETAGWRITE_ADMIN_URL}" id="config_form">
             <input type="hidden" name="action" value="save_config">
+            <input type="hidden" name="pwg_token" value="{$PWG_TOKEN}">
             <label>
                 <input type="checkbox" name="save_original" value="1" {if $SAVE_ORIGINAL}checked{/if}>
                 {'Créer un fichier de sauvegarde .original lors du premier enregistrement de tags'|@translate}

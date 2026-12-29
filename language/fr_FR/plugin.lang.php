@@ -1,4 +1,5 @@
 <?php
+defined('PHPWG_ROOT_PATH') or die('Hacking attempt!');
 
 // FRANÇAIS (langue par défaut)
 // Ce fichier peut être vide ou contenir les textes en français

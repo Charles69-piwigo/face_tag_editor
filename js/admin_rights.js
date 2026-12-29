@@ -5,6 +5,14 @@ jQuery(document).ready(function($) {
         return (typeof adminRightsLang !== 'undefined' && adminRightsLang[key]) ? adminRightsLang[key] : key;
     }
     
+    // Jeton de session exigé par le serveur pour toute action
+    var pwgToken = $('#rights_mode_form input[name="pwg_token"]').val();
+
+    // Noms d'album et d'utilisateur : du texte, pas du HTML
+    function esc(text) {
+        return $('<div>').text(text).html();
+    }
+
     // Variable globale pour stocker tous les albums par utilisateur
     var allAlbumsByUser = {};
     
@@ -65,7 +73,7 @@ jQuery(document).ready(function($) {
         
         var blockHtml = `
             <div class="user_config_block" data-user-id="${userId}">
-                <h4>👤 ${username}</h4>
+                <h4>👤 ${esc(username)}</h4>
                 
                 <div class="album_selector">
                     <input type="text" 
@@ -106,6 +114,7 @@ jQuery(document).ready(function($) {
             type: 'POST',
             data: {
                 action: 'get_user_albums',
+                pwg_token: pwgToken,
                 user_id: userId
             },
             dataType: 'json',
@@ -226,7 +235,7 @@ jQuery(document).ready(function($) {
         var $item = $('<li>')
             .attr('data-cat-id', catId)
             .html(`
-                <span>${catName} ${_('sub_albums_included')}</span>
+                <span>${esc(catName)} ${_('sub_albums_included')}</span>
                 <span class="remove_album" data-user-id="${userId}" data-cat-id="${catId}">[×]</span>
             `);
         
@@ -323,6 +332,7 @@ jQuery(document).ready(function($) {
             type: 'POST',
             data: {
                 action: 'save_rights_config',
+                pwg_token: pwgToken,
                 mode: mode,
                 users: JSON.stringify(usersConfigData)
             },

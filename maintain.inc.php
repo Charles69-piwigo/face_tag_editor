@@ -21,6 +21,7 @@ function plugin_activate()
 function plugin_uninstall()
 {
   conf_delete_param('face_tag_editor_config');
+  conf_delete_param('face_tag_editor_rights'); // onglet Gestion des droits
 
   // 2.5.2 : état conservé de l'analyse de l'outil « Mots-clés des visages »
   global $conf;
