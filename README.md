@@ -103,6 +103,8 @@ Français, anglais, italien.
 
 Copyright (C) 2025-2026 Charles69. GNU General Public License, version 2 ou, à votre choix, toute version ultérieure : voir `LICENSE`.
 
+Toute contribution est acceptée sous la licence du plugin (GPL version 2 ou ultérieure).
+
 Composants inclus, sous leur propre licence :
 
 - [Fabric.js](http://fabricjs.com), MIT
@@ -211,6 +213,8 @@ French, English, Italian.
 ### License
 
 Copyright (C) 2025-2026 Charles69. GNU General Public License, version 2 or, at your option, any later version: see `LICENSE`.
+
+Any contribution is accepted under the plugin's license (GPL version 2 or later).
 
 Bundled components, under their own licenses:
 
